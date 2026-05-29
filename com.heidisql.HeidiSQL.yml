@@ -1,0 +1,157 @@
+app-id: com.heidisql.HeidiSQL
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.freepascal
+command: heidisql
+
+finish-args:
+  # GUI
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=ipc
+  # HeidiSQL is a database client: it needs to reach servers over the network
+  - --share=network
+  # Open/import/export SQLite files and SQL dumps from anywhere on the host
+  - --filesystem=host
+  # Tray icon / notifications (optional, harmless if the host has no provider)
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.kde.StatusNotifierWatcher
+
+cleanup:
+  - /include
+  - /lib/cmake
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc
+  - '*.a'
+  - '*.la'
+
+modules:
+  # ---------------------------------------------------------------------------
+  # Database client libraries.
+  #
+  # On Linux HeidiSQL discovers its drivers at runtime by parsing the output of
+  # `/sbin/ldconfig -p` (see TConnectionParameters.GetLibraries). The KDE/
+  # freedesktop runtime's /etc/ld.so.conf already lists /app/lib, so any client
+  # library installed there becomes discoverable once the launcher regenerates
+  # the linker cache (see heidisql.sh).
+  #
+  #   * libsqlite3  -> already provided by the runtime, nothing to build
+  #   * libmariadb  -> MariaDB / MySQL          (built below)
+  #   * libpq       -> PostgreSQL               (built below)
+  #   * libsybdb    -> Microsoft SQL via FreeTDS (built below)
+  # ---------------------------------------------------------------------------
+
+  - name: mariadb-connector-c
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      # Install straight into /app/lib (default is lib/mariadb, which is not on
+      # the ld.so search path and would hide the library from HeidiSQL).
+      - -DINSTALL_LIBDIR=lib
+      - -DINSTALL_PLUGINDIR=lib/mariadb/plugin
+      - -DINSTALL_BINDIR=bin
+      - -DWITH_UNIT_TESTS=OFF
+      - -DWITH_SSL=OPENSSL
+    cleanup:
+      - /bin
+    sources:
+      - type: archive
+        url: https://archive.mariadb.org/connector-c-3.4.8/mariadb-connector-c-3.4.8-src.tar.gz
+        sha256: 156aed3b49f857d0ac74fb76f1982968bcbfd8382da3f5b6ae71f616729920d7
+
+  - name: libpq
+    buildsystem: simple
+    build-commands:
+      - ./configure --prefix=/app --without-readline --without-icu --without-zlib
+        --without-zstd --without-lz4 --with-openssl
+      - make -C src/interfaces/libpq -j${FLATPAK_BUILDER_N_JOBS:-1}
+      - make -C src/interfaces/libpq install
+    cleanup:
+      - /bin
+    sources:
+      - type: archive
+        url: https://ftp.postgresql.org/pub/source/v17.10/postgresql-17.10.tar.bz2
+        sha256: 078a03516dcdbdb705fecaf415ea3d13a956c589e46f09fed68a06fb00598c90
+
+  - name: freetds
+    buildsystem: autotools
+    config-opts:
+      - --disable-static
+      - --disable-odbc
+      - --with-openssl
+    cleanup:
+      - /bin
+      - /etc
+    sources:
+      - type: archive
+        url: https://www.freetds.org/files/stable/freetds-1.5.9.tar.gz
+        sha256: 955738fde3c3aad226a40be94702fbb21f16ab79fccc8b7ebeb954c4b3d0f8d4
+
+  # ---------------------------------------------------------------------------
+  # Qt6Pas: the C bindings the Lazarus LCL qt6 widgetset links against.
+  # Built straight from the bindings shipped with the FreePascal SDK extension,
+  # the same approach the PeaZip Flatpak uses. Produces libQt6Pas.so.6.
+  # ---------------------------------------------------------------------------
+  - name: qt6pas
+    buildsystem: qmake
+    config-opts:
+      - -after
+      - target.path=/app/lib
+    cleanup:
+      - /include
+    sources:
+      - type: shell
+        commands:
+          - cp -r /usr/lib/sdk/freepascal/share/lazarus/lcl/interfaces/qt6/cbindings/. .
+
+  # ---------------------------------------------------------------------------
+  # HeidiSQL itself (Lazarus/FreePascal port, "lazarus" branch).
+  # ---------------------------------------------------------------------------
+  - name: heidisql
+    buildsystem: simple
+    build-commands:
+      - |
+        set -e
+        . /usr/lib/sdk/freepascal/enable.sh
+        # VirtualTreeView ships inside the bundled Lazarus distribution; register
+        # its package link so lazbuild can resolve laz.virtualtreeview_package.
+        VTV=$(find /usr/lib/sdk/freepascal -name 'laz.virtualtreeview_package.lpk' 2>/dev/null | head -1)
+        if [ -n "$VTV" ]; then lazbuild --add-package-link "$VTV"; fi
+        # Same build options as the upstream Makefile's build-qt6 target.
+        lazbuild -B --bm=Release --widgetset=qt6 heidisql.lpi
+      # The Linux binary looks for locale/ and *.ini *next to the executable*
+      # (GetResourcesDir == directory of the exe), so mirror the upstream .deb
+      # layout: everything under /app/share/heidisql.
+      - install -Dm755 out/heidisql ${FLATPAK_DEST}/share/heidisql/heidisql
+      - install -dm755 ${FLATPAK_DEST}/share/heidisql/locale
+      - cp extra/locale/*.mo ${FLATPAK_DEST}/share/heidisql/locale/
+      - install -Dm644 -t ${FLATPAK_DEST}/share/heidisql extra/ini/*.ini
+      # Wrapper on $PATH that fixes up the linker cache and launches the binary.
+      - install -Dm755 heidisql.sh ${FLATPAK_DEST}/bin/heidisql
+      # Desktop integration.
+      - install -Dm644 com.heidisql.HeidiSQL.desktop -t ${FLATPAK_DEST}/share/applications
+      - install -Dm644 res/deb-package-icon.png
+        ${FLATPAK_DEST}/share/icons/hicolor/256x256/apps/com.heidisql.HeidiSQL.png
+      - install -Dm644 com.heidisql.HeidiSQL.metainfo.xml -t ${FLATPAK_DEST}/share/metainfo
+    sources:
+      - type: git
+        url: https://github.com/HeidiSQL/HeidiSQL.git
+        branch: lazarus
+        commit: 42a061dbbe740e54c3db199614f30fde5b3fcd8c
+      - type: file
+        path: com.heidisql.HeidiSQL.desktop
+      - type: file
+        path: com.heidisql.HeidiSQL.metainfo.xml
+      - type: script
+        dest-filename: heidisql.sh
+        commands:
+          # HeidiSQL finds its DB drivers by parsing `ldconfig -p`. The runtime
+          # ships a prebuilt /etc/ld.so.cache that predates /app, so regenerate
+          # it (the sandbox /etc is writable and /etc/ld.so.conf already lists
+          # /app/lib) before launching.
+          - ldconfig 2>/dev/null || true
+          - exec /app/share/heidisql/heidisql "$@"

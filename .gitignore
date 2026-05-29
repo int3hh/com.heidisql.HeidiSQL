@@ -1,0 +1,7 @@
+# flatpak-builder artifacts
+/.flatpak-builder/
+/builddir/
+/build-dir/
+/repo/
+*.flatpak
+build.log

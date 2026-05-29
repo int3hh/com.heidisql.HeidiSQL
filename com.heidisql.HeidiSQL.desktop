@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=HeidiSQL
+GenericName=SQL Client
+Comment=Powerful and easy client for MariaDB, MySQL, PostgreSQL, MSSQL and SQLite
+Exec=heidisql %f
+TryExec=heidisql
+Icon=com.heidisql.HeidiSQL
+Terminal=false
+Categories=Development;Database;
+Keywords=SQL;MySQL;MariaDB;PostgreSQL;SQLite;MSSQL;Database;Server;
+StartupWMClass=heidisql

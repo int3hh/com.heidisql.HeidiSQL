@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.heidisql.HeidiSQL</id>
+
+  <name>HeidiSQL</name>
+  <summary>Powerful and easy client for your SQL databases</summary>
+  <developer id="com.heidisql">
+    <name>Ansgar Becker</name>
+  </developer>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+
+  <launchable type="desktop-id">com.heidisql.HeidiSQL.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+
+  <url type="homepage">https://www.heidisql.com/</url>
+  <url type="bugtracker">https://github.com/HeidiSQL/HeidiSQL/issues</url>
+  <url type="help">https://www.heidisql.com/help.php</url>
+  <url type="vcs-browser">https://github.com/HeidiSQL/HeidiSQL</url>
+
+  <description>
+    <p>
+      HeidiSQL is a popular desktop tool for developers and DBAs who live in SQL
+      all day. Connect to MariaDB, MySQL, PostgreSQL, Microsoft SQL Server,
+      SQLite, Interbase and Firebird from one clean, fast GUI.
+    </p>
+    <p>
+      Started in 2002 and still actively maintained, HeidiSQL focuses on getting
+      everyday database tasks done with as little friction as possible:
+    </p>
+    <ul>
+      <li>Browse and edit data in a fast, grid-based editor</li>
+      <li>Create, edit and refactor tables, views, procedures, triggers and scheduled events</li>
+      <li>Write, run and save queries with syntax highlighting and code completion</li>
+      <li>Export structure and data to SQL file, clipboard or directly to another server</li>
+      <li>Bulk-edit and find/replace text across multiple tables</li>
+      <li>Manage user privileges and monitor server processes</li>
+      <li>Connect over the network, optionally tunnelled through SSH</li>
+    </ul>
+    <p>
+      This is the Lazarus/FreePascal port of HeidiSQL, built with the Qt6
+      widgetset.
+    </p>
+  </description>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://www.heidisql.com/images/screenshots/linux_version_datagrid.png</image>
+      <caption>Browsing table data on Linux</caption>
+    </screenshot>
+  </screenshots>
+
+  <releases>
+    <release version="13.0" date="2026-01-01"/>
+  </releases>
+</component>
